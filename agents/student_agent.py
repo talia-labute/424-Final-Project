@@ -30,7 +30,31 @@ class StudentAgent(Agent):
         # move generator and evaluation function must too.
         # TODO: replace with your search. Keep (time.perf_counter() - start) < STEP_TIME_LIMIT - margin.
         return random_move(board, reserves, player)
+    
+    def search(self, board, reserves, player, opponent, valid_moves, depth, best_move):
+        """ Iteratively searches the root.
+            Tries the best prev move first. 
+            Runs min max search with alpha/beta pruning.
+        """
+        alpha = -float("inf")
+        beta = float("inf")
+        moves_in_order = [best_move]
+        moves_in_order =+ [move for move in valid_moves if move != best_move]
+        for move in moves_in_order:
+            board_copy, reserves_copy = copy_state(board, reserves)
+            execute_move(board_copy, reserves_copy, player, move)
+            result = self.min(board_copy, reserves_copy, player, opponent, depth - 1, alpha, beta, ply = 1)
+            if result > alpha:
+                alpha = result
+                best_move = move
+        return best_move, alpha
+    
+    def max(self, board, reserves, player, opponent, depth, alpha, beta, ply):
+        return 1
 
+    def min():
+        return 1
+    
     def evaluate(self, board, reserves, player, opponent):
         score = 0
 
