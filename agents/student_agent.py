@@ -34,9 +34,20 @@ class StudentAgent(Agent):
             Tries the best prev move first. 
             Runs min max search with alpha/beta pruning.
         """
-        return 1
+        alpha = -float("inf")
+        beta = float("inf")
+        moves_in_order = [best_move]
+        moves_in_order =+ [move for move in valid_moves if move != best_move]
+        for move in moves_in_order:
+            board_copy, reserves_copy = copy_state(board, reserves)
+            execute_move(board_copy, reserves_copy, player, move)
+            result = self.min(board_copy, reserves_copy, player, opponent, depth - 1, alpha, beta, ply = 1)
+            if result > alpha:
+                alpha = result
+                best_move = move
+        return best_move, alpha
     
-    def max():
+    def max(self, board, reserves, player, opponent, depth, alpha, beta, ply):
         return 1
 
     def min():
