@@ -45,6 +45,11 @@ class StudentAgent(Agent):
         
         )
 
+        our_reserve = self.score_reserves(reserves, player)
+        opponent_reserve = self.score_reserves(reserves, opponent)
+
+        score += our_reserve - opponent_reserve
+
         for line in LINES[constants.WIN_LENGTH]:
             our_counts = self.count_line(line, owners, sizes, player, our_coverable)
             opponent_counts = self.count_line(line, owners, sizes, opponent, opponent_coverable)
@@ -121,6 +126,33 @@ class StudentAgent(Agent):
             if owners[move.dest] not in (EMPTY, player, OBSTACLE)
         }
 
+    @staticmethod
+    def score_reserves(reserves, player):
+        score = 0
+
+        score += 1 * reserves[player, SMALL]
+        score += 2 * reserves[player, MEDIUM]
+        score += 4 * reserves[player, LARGE]
+
+        return score
+
+    @staticmethod
+    def score_hidden_risks(self, board, player, opponent):
+        risks = []
+
+        owners, sizes = top_view(board)
+
+        for row in range(BOARD_SIZE):
+            for col in range(BOARD_SIZE):
+                if owners[row, col] != player:
+                    continue
+                top_size = sizes[row, col]
+                for size in range (top_size):
+                    if board[row, col, size] == opponent:
+                        risks.append((row, col, size))
+
+        return risks
+    
     def max():
         return 1
 
