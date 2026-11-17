@@ -37,21 +37,50 @@ class StudentAgent(Agent):
         alpha = -float("inf")
         beta = float("inf")
         moves_in_order = [best_move]
-        moves_in_order =+ [move for move in valid_moves if move != best_move]
+        moves_in_order += [move for move in valid_moves if move != best_move]
         for move in moves_in_order:
             board_copy, reserves_copy = copy_state(board, reserves)
             execute_move(board_copy, reserves_copy, player, move)
-            result = self.min(board_copy, reserves_copy, player, opponent, depth - 1, alpha, beta, ply = 1)
+            winner = check_winner(board_copy, player)
+            if winner == player:
+                result = None # winning score
+            elif winner == opponent:
+                result = None # - winning score
+            else:
+                result = self.minimax(board_copy, reserves_copy, player, opponent, depth - 1, alpha, beta, ply = 1, max_turn = True)
             if result > alpha:
                 alpha = result
                 best_move = move
         return best_move, alpha
     
-    def max(self, board, reserves, player, opponent, depth, alpha, beta, ply):
-        return 1
-
-    def min():
-        return 1
+    def minimax(self, board, reserves, player, opponent, depth, alpha, beta, ply, max_turn):
+        # add OutOfTime Exception if time.perf_counter() > our STEP_TIME_LIMIT - margin
+        if depth == 0:
+            return self.evaluate(board, reserves, player, opponent)
+        turn = player if max_turn else opponent
+        value = -float("inf") if max_turn else float("inf")
+        valid_moves = get_valid_moves(board, reserves, turn)
+        for move in valid_moves:
+            board_copy, reserves_copy = copy_state(board, reserves)
+            execute_move(board_copy, reserves_copy, turn, move)
+            winner = check_winner(board_copy, turn)
+            if winner == player:
+                score = None # winning score - ply
+            elif winner == opponent:
+                score = None # - winning score + ply for opponent
+            else:
+                score = self.minimax(board_copy, reserves_copy, player, opponent, depth - 1, alpha, beta, ply + 1, not max_turn)
+            if max_turn:
+                value = max(value, score)
+                if value >= beta:
+                    return value
+                alpha = max (value, alpha)
+            else:
+                value = min(value, score)
+                if value <= alpha:
+                    return value
+                beta = min (value, beta)
+        return value
     
     def evaluate(self, board, reserves, player, opponent):
         """Return a numeric evaluation of the position from the perspective of 'player'.
