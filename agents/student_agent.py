@@ -28,15 +28,22 @@ class StudentAgent(Agent):
         # move generator and evaluation function must too.
         # TODO: replace with your search. Keep (time.perf_counter() - start) < STEP_TIME_LIMIT - margin.
         return random_move(board, reserves, player)
-
-    def evaluate(self, board, reserves, player, opponent):
-        """Return a numeric evaluation of the position from the perspective of 'player'.
-        Higher numbers are better for 'player', lower numbers are better for 'opponent'.
-        This is called by your search to evaluate leaf nodes.
+    
+    def search(self, board, reserves, player, opponent, valid_moves, depth, best_move):
+        """ Iteratively searches the root.
+            Tries the best prev move first. 
+            Runs min max search with alpha/beta pruning.
         """
-
+        return 1
+    
     def max():
         return 1
 
     def min():
         return 1
+    
+    def evaluate(self, board, reserves, player, opponent):
+        """Return a numeric evaluation of the position from the perspective of 'player'.
+        Higher numbers are better for 'player', lower numbers are better for 'opponent'.
+        This is called by your search to evaluate leaf nodes.
+        """
