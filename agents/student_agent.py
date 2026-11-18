@@ -27,7 +27,7 @@ class StudentAgent(Agent):
         Agent.step in agents/agent.py explains each argument and the time limit.
         """
         # Leave a 0.2-second safety margin before the move time limit
-        self.deadline = time.perf_counter() + STEP_TIME_LIMIT - 0.2
+        self.deadline = time.perf_counter() + STEP_TIME_LIMIT - 0.3 # changed from 0.2 since validator flagged it
 
         # Get all legal moves. The framework calls step only when one exists
         moves = get_valid_moves(board, reserves, player)
