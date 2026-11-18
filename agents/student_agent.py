@@ -9,6 +9,8 @@ import time
 import constants
 from helpers import LINES
 
+WIN_SCORE = 10000
+
 @register_agent("student_agent")          # do not change this string
 class StudentAgent(Agent):
     def __init__(self):
@@ -70,11 +72,11 @@ class StudentAgent(Agent):
             execute_move(board_copy, reserves_copy, player, move)
             winner = check_winner(board_copy, player)
             if winner == player:
-                result = None # winning score
+                result = WIN_SCORE
             elif winner == opponent:
-                result = None # - winning score
+                result = -WIN_SCORE
             else:
-                result = self.minimax(board_copy, reserves_copy, player, opponent, depth - 1, alpha, beta, ply = 1, max_turn = True)
+                result = self.minimax(board_copy, reserves_copy, player, opponent, depth - 1, alpha, beta, ply = 1, max_turn = False)
             if result > alpha:
                 alpha = result
                 best_move = move
@@ -96,9 +98,9 @@ class StudentAgent(Agent):
             execute_move(board_copy, reserves_copy, turn, move)
             winner = check_winner(board_copy, turn)
             if winner == player:
-                score = None # winning score - ply
+                score = WIN_SCORE - ply
             elif winner == opponent:
-                score = None # - winning score + ply for opponent
+                score = - WIN_SCORE + ply
             else:
                 score = self.minimax(board_copy, reserves_copy, player, opponent, depth - 1, alpha, beta, ply + 1, not max_turn)
             if max_turn:
@@ -235,8 +237,3 @@ class StudentAgent(Agent):
 
         return risks
     
-    def max():
-        return 1
-
-    def min():
-        return 1
