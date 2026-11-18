@@ -22,18 +22,43 @@ class StudentAgent(Agent):
                player, opponent - your player number (1 or 2) and the other one.
         Agent.step in agents/agent.py explains each argument and the time limit.
         """
-        start = time.perf_counter()
-        # ALLOW_MOVES and WIN_LENGTH (from constants) are the rule flags of this game.
-        # helpers.get_valid_moves / check_winner already respect them; your own
-        # move generator and evaluation function must too.
-        # TODO: replace with your search. Keep (time.perf_counter() - start) < STEP_TIME_LIMIT - margin.
-        return random_move(board, reserves, player)
+        # Leave a 0.2-second safety margin before the move time limit
+        self.deadline = time.perf_counter() + STEP_TIME_LIMIT - 0.2
+
+        # Get all legal moves. The framework calls step only when one exists
+        moves = get_valid_moves(board, reserves, player)
+
+        # Keep a legal fallback in case the first search runs out of time
+        best_move = moves[0]
+        depth = 1
+
+        # Iterative deepening: search one level deeper each time
+        while time.perf_counter() < self.deadline:
+            try:
+                # Search at this depth, trying the previous best move first
+                # Search helpers must check self.deadline and raise OutOfTime
+                candidate, score = self.search(board, reserves, player, opponent, moves, depth, best_move)
+            except TimeoutError:
+                # Keep the result from the last fully completed search
+                break
+
+            # Update the best move only after the search finishes successfully
+            best_move = candidate
+            depth += 1
+
+        # Return the best completed result, or the fallback if none completed
+        return best_move
     
     def search(self, board, reserves, player, opponent, valid_moves, depth, best_move):
         """ Iteratively searches the root.
             Tries the best prev move first. 
             Runs min max search with alpha/beta pruning.
         """
+
+        # For step function
+        if time.perf_counter() >= self.deadline:
+            raise TimeoutError
+
         alpha = -float("inf")
         beta = float("inf")
         moves_in_order = [best_move]
@@ -54,7 +79,11 @@ class StudentAgent(Agent):
         return best_move, alpha
     
     def minimax(self, board, reserves, player, opponent, depth, alpha, beta, ply, max_turn):
-        # add OutOfTime Exception if time.perf_counter() > our STEP_TIME_LIMIT - margin
+        # add TimeOut Exception if time.perf_counter() > our STEP_TIME_LIMIT - margin
+        # For step function
+        if time.perf_counter() >= self.deadline:
+            raise TimeoutError
+        
         if depth == 0:
             return self.evaluate(board, reserves, player, opponent)
         turn = player if max_turn else opponent
