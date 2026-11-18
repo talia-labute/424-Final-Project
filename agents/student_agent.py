@@ -6,6 +6,8 @@ from helpers import (Move, get_valid_moves, execute_move, check_winner,
 from constants import *
 import numpy as np
 import time
+import constants
+from helpers import LINES
 
 @register_agent("student_agent")          # do not change this string
 class StudentAgent(Agent):
@@ -83,7 +85,129 @@ class StudentAgent(Agent):
         return value
     
     def evaluate(self, board, reserves, player, opponent):
-        """Return a numeric evaluation of the position from the perspective of 'player'.
-        Higher numbers are better for 'player', lower numbers are better for 'opponent'.
-        This is called by your search to evaluate leaf nodes.
-        """
+        score = 0
+
+        owners, sizes = top_view(board)
+        
+        our_coverable = self.get_coverable_destinations(
+            board, reserves, player, owners
+        )
+
+        opponent_coverable = self.get_coverable_destinations(
+            board, reserves, opponent, owners
+        
+        )
+
+        our_reserve = self.score_reserves(reserves, player)
+        opponent_reserve = self.score_reserves(reserves, opponent)
+
+        score += our_reserve - opponent_reserve
+
+        for line in LINES[constants.WIN_LENGTH]:
+            our_counts = self.count_line(line, owners, sizes, player, our_coverable)
+            opponent_counts = self.count_line(line, owners, sizes, opponent, opponent_coverable)
+
+            our_score = self.score_line(our_counts)
+            opponent_score = self.score_line(opponent_counts)
+
+            score = score + our_score - opponent_score
+
+        return score
+
+    @staticmethod
+    def count_line(line, owners, sizes, player, coverable_destinations):
+        #Determines how promising the line is by counting the number of pieces owned by the player, empty spaces, coverable spaces, blocked spaces, and the sum of sizes of the player's pieces in that line.
+        ours = 0
+        empty = 0
+        coverable = 0
+        blocked = 0
+        size_sum = 0
+
+        for row, col in line:
+            owner = owners[row, col]
+            size = sizes[row, col]
+
+            if owner == OBSTACLE:
+                return None
+            if owner == EMPTY:
+                empty += 1
+            elif owner == player:
+                ours += 1
+                size_sum += size + 1
+            elif (row, col) in coverable_destinations:
+                coverable += 1
+            else:
+                blocked += 1
+
+        return ours, empty, coverable, blocked, size_sum
+
+    @staticmethod
+    def score_line(counts):
+        if counts is None:
+            return 0
+
+        ours, empty, coverable, blocked, size_sum = counts
+
+        #how many pieces we control
+        weights = [0, 1, 10, 100, 1000]  # Adjust weights as needed
+        base_score = weights[ours]
+
+        if ours == 0:
+            return 0
+
+        #size of pieces
+        average_size = size_sum / ours if ours > 0 else 0
+        stability = 1 + 0.5 * (average_size - 1) #rewards larger pieces with a bump (adjust as needed)
+
+        #how difficult the line is to finish
+        if blocked > 0:
+            completion = 0.1
+        elif coverable > 0:
+            completion = 0.6 #arbitrary value, change it if needed
+        else:
+            completion = 1.0
+
+        return base_score * stability * completion
+    
+    @staticmethod
+    def get_coverable_destinations(board, reserves, player, owners):
+        moves = get_valid_moves(board, reserves, player)
+
+        return {
+            move.dest
+            for move in moves
+            if owners[move.dest] not in (EMPTY, player, OBSTACLE)
+        }
+
+    @staticmethod
+    def score_reserves(reserves, player):
+        score = 0
+
+        score += 1 * reserves[player, SMALL]
+        score += 2 * reserves[player, MEDIUM]
+        score += 4 * reserves[player, LARGE]
+
+        return score
+
+    @staticmethod
+    def score_hidden_risks(self, board, player, opponent):
+        risks = []
+
+        owners, sizes = top_view(board)
+
+        for row in range(BOARD_SIZE):
+            for col in range(BOARD_SIZE):
+                if owners[row, col] != player:
+                    continue
+                top_size = sizes[row, col]
+                for size in range (top_size):
+                    if board[row, col, size] == opponent:
+                        risks.append((row, col, size))
+
+        return risks
+    
+    def max():
+        return 1
+
+    def min():
+        return 1
