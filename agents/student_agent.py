@@ -63,37 +63,50 @@ class StudentAgent(Agent):
         if time.perf_counter() >= self.deadline:
             raise TimeoutError
 
+        # set alpha and beta to -INF and INF to run the minimax algorithm and pruning
         alpha = -float("inf")
         beta = float("inf")
+        
+        # places the best move from prev ply as first and adds the remaining moves
         moves_in_order = [best_move]
         moves_in_order += [move for move in valid_moves if move != best_move]
+
         for move in moves_in_order:
+
+            # copies the board and reserves to then execute the move on the copy
             board_copy, reserves_copy = copy_state(board, reserves)
             execute_move(board_copy, reserves_copy, player, move)
-            winner = check_winner(board_copy, player)
+            winner = check_winner(board_copy, player)   # checks if the given board results already in a win
+
+            # if winner is player (us), no need to apply minimax
             if winner == player:
                 result = WIN_SCORE
+            # if the opponent wins, no need to apply minimax
             elif winner == opponent:
                 result = -WIN_SCORE
+            # otherwise, no winner, must apply minimax
             else:
                 result = self.minimax(board_copy, reserves_copy, player, opponent, depth - 1, alpha, beta, ply = 1, max_turn = False)
+            # if the result is bigger than alpha, then alpha gets updated and we know that for a given ply, that is the best move
             if result > alpha:
                 alpha = result
                 best_move = move
         return best_move, alpha
     
     def minimax(self, board, reserves, player, opponent, depth, alpha, beta, ply, max_turn):
-        # add TimeOut Exception if time.perf_counter() > our STEP_TIME_LIMIT - margin
-        # For step function
+        # in case our deadline exceeds the time allowed exception
         if time.perf_counter() >= self.deadline:
             raise TimeoutError
         
         if depth == 0:
             return self.evaluate(board, reserves, player, opponent)
+        
+        # serves as a switch to either apply min or max given whose turn it is
         turn = player if max_turn else opponent
-        value = -float("inf") if max_turn else float("inf")
+        value = -float("inf") if max_turn else float("inf") # values that will be updated based on outcomes
         valid_moves = get_valid_moves(board, reserves, turn)
         for move in valid_moves:
+            # copies the board and reserves to then execute the move on the copy
             board_copy, reserves_copy = copy_state(board, reserves)
             execute_move(board_copy, reserves_copy, turn, move)
             winner = check_winner(board_copy, turn)
