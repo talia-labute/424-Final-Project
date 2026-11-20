@@ -109,20 +109,28 @@ class StudentAgent(Agent):
             # copies the board and reserves to then execute the move on the copy
             board_copy, reserves_copy = copy_state(board, reserves)
             execute_move(board_copy, reserves_copy, turn, move)
-            winner = check_winner(board_copy, turn)
+            winner = check_winner(board_copy, turn) # applies the uncovering rule
+            # game is over, player wins, we're using a score instead of eval() so real win always beats a good-looking move
             if winner == player:
                 score = WIN_SCORE - ply
+            # game is over, opponent wins, we're using a score instead of eval() so real win always beats a good-looking move
+            # we delay the loss (i.e. the agent chooses the move where loss comes later)
             elif winner == opponent:
                 score = - WIN_SCORE + ply
             else:
+                # game continutes, but for the opposite player
                 score = self.minimax(board_copy, reserves_copy, player, opponent, depth - 1, alpha, beta, ply + 1, not max_turn)
             if max_turn:
+                # the player's turn where the best score is kept that we can reach
                 value = max(value, score)
+                # pruning:  the opponent would not let the game get past, remaining moves cannot change the decision
                 if value >= beta:
                     return value
                 alpha = max (value, alpha)
             else:
+                # the opponent's turn, where they pick the worst outcome for us
                 value = min(value, score)
+                # alpha cut-off
                 if value <= alpha:
                     return value
                 beta = min (value, beta)
