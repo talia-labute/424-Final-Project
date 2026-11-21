@@ -141,6 +141,7 @@ class StudentAgent(Agent):
 
         owners, sizes = top_view(board)
         
+        #coverable pieces
         our_coverable = self.get_coverable_destinations(
             board, reserves, player, owners
         )
@@ -150,10 +151,20 @@ class StudentAgent(Agent):
         
         )
 
+        #reserve score
         our_reserve = self.score_reserves(reserves, player)
         opponent_reserve = self.score_reserves(reserves, opponent)
 
         score += our_reserve - opponent_reserve
+
+        #hidden risks score
+        our_risks = self.score_hidden_risks(board, player, opponent)
+        opponent_risks = self.score_hidden_risks(board, opponent, player)
+
+        our_penalty = self.hidden_risk_penalty(our_risks, owners, opponent)
+        opponent_penalty = self.hidden_risk_penalty(opponent_risks, owners, player)
+
+        #score += opponent_penalty - our_penalty
 
         for line in LINES[constants.WIN_LENGTH]:
             our_counts = self.count_line(line, owners, sizes, player, our_coverable)
@@ -212,12 +223,7 @@ class StudentAgent(Agent):
         stability = 1 + 0.5 * (average_size - 1) #rewards larger pieces with a bump (adjust as needed)
 
         #how difficult the line is to finish
-        if blocked > 0:
-            completion = 0.1
-        elif coverable > 0:
-            completion = 0.6 #arbitrary value, change it if needed
-        else:
-            completion = 1.0
+        completion = (0.6 ** coverable) * (0.1 ** blocked)
 
         return base_score * stability * completion
     
@@ -242,7 +248,7 @@ class StudentAgent(Agent):
         return score
 
     @staticmethod
-    def score_hidden_risks(self, board, player, opponent):
+    def score_hidden_risks(board, player, opponent):
         risks = []
 
         owners, sizes = top_view(board)
@@ -252,9 +258,31 @@ class StudentAgent(Agent):
                 if owners[row, col] != player:
                     continue
                 top_size = sizes[row, col]
-                for size in range (top_size):
-                    if board[row, col, size] == opponent:
-                        risks.append((row, col, size))
+                for size in range (top_size -1, -1, -1):
+                    if board[row, col, size] != EMPTY:
+                        if board[row, col, size] == opponent:
+                            risks.append((row, col, size))
+                        break
 
         return risks
+
+    @staticmethod
+    def hidden_risk_penalty(risks, owners, opponent):
+        penalty = 0
+
+        for row, col, size in risks:
+            for line in LINES[constants.WIN_LENGTH]:
+                if (row, col) not in line:
+                    continue
+
+                if any(owners[r, c] == OBSTACLE for r, c in line):
+                    continue
+
+                opponent_count = sum(owners[r, c] == opponent for r, c in line if (r, c) != (row, col))
+
+                if opponent_count > 0:
+                    penalty += 10 ** opponent_count
+
+        return penalty
+
     
