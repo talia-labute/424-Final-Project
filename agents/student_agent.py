@@ -9,7 +9,7 @@ import time
 import constants
 from helpers import LINES
 
-WIN_SCORE = 10000
+WIN_SCORE = 1000000 # increased from 10 000 to 1 000 000 since if eval came too close to 10k, search would not be able to differentiate between a real win and a good position on the board
 
 @register_agent("student_agent")          # do not change this string
 class StudentAgent(Agent):
@@ -18,6 +18,7 @@ class StudentAgent(Agent):
         within INIT_TIME_LIMIT seconds."""
         super().__init__()
         self.name = "StudentAgent"
+        self.pruning_moves = {} # remember the moves that caused pruning to let us search deeper the good moves
 
     def step(self, board, reserves, player, opponent):
         """Return the Move you want to play.
@@ -80,7 +81,7 @@ class StudentAgent(Agent):
 
             # if winner is player (us), no need to apply minimax
             if winner == player:
-                result = WIN_SCORE
+                return move, WIN_SCORE # play a win immediatelly instead of searching further
             # if the opponent wins, no need to apply minimax
             elif winner == opponent:
                 result = -WIN_SCORE
@@ -92,6 +93,9 @@ class StudentAgent(Agent):
                 alpha = result
                 best_move = move
         return best_move, alpha
+   
+    def move_score(self, move):
+        return self.pruning_moves.get(move, 0)
     
     def minimax(self, board, reserves, player, opponent, depth, alpha, beta, ply, max_turn):
         # in case our deadline exceeds the time allowed exception
@@ -105,6 +109,7 @@ class StudentAgent(Agent):
         turn = player if max_turn else opponent
         value = -float("inf") if max_turn else float("inf") # values that will be updated based on outcomes
         valid_moves = get_valid_moves(board, reserves, turn)
+        valid_moves.sort(key=self.move_score, reverse=True)
         for move in valid_moves:
             # copies the board and reserves to then execute the move on the copy
             board_copy, reserves_copy = copy_state(board, reserves)
@@ -125,6 +130,8 @@ class StudentAgent(Agent):
                 value = max(value, score)
                 # pruning:  the opponent would not let the game get past, remaining moves cannot change the decision
                 if value >= beta:
+                    self.pruning_moves[move] = self.pruning_moves.get(move, 0) + depth # adds move's score into the pruning_moves dict each time it results in pruning
+                    # adding depth as extra constant to the score -> pruning deeper branches save the most time and thus rise to the top of ordering faster
                     return value
                 alpha = max (value, alpha)
             else:
@@ -132,6 +139,8 @@ class StudentAgent(Agent):
                 value = min(value, score)
                 # alpha cut-off
                 if value <= alpha:
+                    self.pruning_moves[move] = self.pruning_moves.get(move, 0) + depth # adds move's score into the pruning_moves each time it results in pruning
+                    # adding depth as extra constant to the score -> pruning deeper branches save the most time and thus rise to the top of ordering faster
                     return value
                 beta = min (value, beta)
         return value
