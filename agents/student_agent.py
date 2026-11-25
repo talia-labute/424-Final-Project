@@ -49,6 +49,9 @@ class StudentAgent(Agent):
 
             # Update the best move only after the search finishes successfully
             best_move = candidate
+            # if search already returns a score, no need to search further
+            if abs(score) >= WIN_SCORE - 100: # Subtracting 100 because max plies is 100
+              break
             depth += 1
 
         # Return the best completed result, or the fallback if none completed
