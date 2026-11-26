@@ -50,7 +50,7 @@ class StudentAgent(Agent):
             # Update the best move only after the search finishes successfully
             best_move = candidate
             depth += 1
-
+            
         # Return the best completed result, or the fallback if none completed
         return best_move
     
@@ -152,12 +152,11 @@ class StudentAgent(Agent):
         
         #coverable pieces
         our_coverable = self.get_coverable_destinations(
-            board, reserves, player, owners
+            reserves, player, owners, sizes
         )
 
         opponent_coverable = self.get_coverable_destinations(
-            board, reserves, opponent, owners
-        
+            reserves, opponent, owners, sizes
         )
 
         #reserve score
@@ -165,15 +164,6 @@ class StudentAgent(Agent):
         opponent_reserve = self.score_reserves(reserves, opponent)
 
         score += our_reserve - opponent_reserve
-
-        #hidden risks score
-        our_risks = self.score_hidden_risks(board, player, opponent)
-        opponent_risks = self.score_hidden_risks(board, opponent, player)
-
-        our_penalty = self.hidden_risk_penalty(our_risks, owners, opponent)
-        opponent_penalty = self.hidden_risk_penalty(opponent_risks, owners, player)
-
-        #score += opponent_penalty - our_penalty
 
         for line in LINES[constants.WIN_LENGTH]:
             our_counts = self.count_line(line, owners, sizes, player, our_coverable)
@@ -234,17 +224,38 @@ class StudentAgent(Agent):
         #how difficult the line is to finish
         completion = (0.6 ** coverable) * (0.1 ** blocked)
 
-        return base_score * stability * completion
+        #useful positions
+        positional_bonus = 1 * ours
+
+        return base_score * stability * completion + positional_bonus
     
     @staticmethod
-    def get_coverable_destinations(board, reserves, player, owners):
-        moves = get_valid_moves(board, reserves, player)
+    def get_coverable_destinations(reserves, player, owners, sizes):
+        max_size = -1
 
-        return {
-            move.dest
-            for move in moves
-            if owners[move.dest] not in (EMPTY, player, OBSTACLE)
-        }
+        # Largest available reserve piece
+        for size in (LARGE, MEDIUM, SMALL):
+            if reserves[player, size] > 0:
+                max_size = size
+                break
+
+        # Largest movable board piece
+        if constants.ALLOW_MOVES:
+            for row in range(BOARD_SIZE):
+                for col in range(BOARD_SIZE):
+                    if owners[row, col] == player:
+                        max_size = max(max_size, int(sizes[row, col]))
+
+        # Opponent pieces smaller than our largest available piece
+        coverable = set()
+
+        for row in range(BOARD_SIZE):
+            for col in range(BOARD_SIZE):
+                if owners[row, col] not in (EMPTY, player, OBSTACLE):
+                    if sizes[row, col] < max_size:
+                        coverable.add((row, col))
+
+        return coverable
 
     @staticmethod
     def score_reserves(reserves, player):
@@ -255,43 +266,3 @@ class StudentAgent(Agent):
         score += 4 * reserves[player, LARGE]
 
         return score
-
-    @staticmethod
-    def score_hidden_risks(board, player, opponent):
-        risks = []
-
-        owners, sizes = top_view(board)
-
-        for row in range(BOARD_SIZE):
-            for col in range(BOARD_SIZE):
-                if owners[row, col] != player:
-                    continue
-                top_size = sizes[row, col]
-                for size in range (top_size -1, -1, -1):
-                    if board[row, col, size] != EMPTY:
-                        if board[row, col, size] == opponent:
-                            risks.append((row, col, size))
-                        break
-
-        return risks
-
-    @staticmethod
-    def hidden_risk_penalty(risks, owners, opponent):
-        penalty = 0
-
-        for row, col, size in risks:
-            for line in LINES[constants.WIN_LENGTH]:
-                if (row, col) not in line:
-                    continue
-
-                if any(owners[r, c] == OBSTACLE for r, c in line):
-                    continue
-
-                opponent_count = sum(owners[r, c] == opponent for r, c in line if (r, c) != (row, col))
-
-                if opponent_count > 0:
-                    penalty += 10 ** opponent_count
-
-        return penalty
-
-    
