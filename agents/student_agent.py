@@ -10,6 +10,7 @@ import constants
 from helpers import LINES
 
 WIN_SCORE = 1000000 # increased from 10 000 to 1 000 000 since if eval came too close to 10k, search would not be able to differentiate between a real win and a good position on the board
+LINE_WEIGHTS = (0, 1, 10, 100, 1000) # scoring weights used
 
 @register_agent("student_agent")          # do not change this string
 class StudentAgent(Agent):
@@ -211,8 +212,8 @@ class StudentAgent(Agent):
         ours, empty, coverable, blocked, size_sum = counts
 
         #how many pieces we control
-        weights = [0, 1, 10, 100, 1000]  # Adjust weights as needed
-        base_score = weights[ours]
+
+        base_score = LINE_WEIGHTS[ours]
 
         if ours == 0:
             return 0
