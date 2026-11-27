@@ -2,7 +2,7 @@
 from agents.agent import Agent
 from store import register_agent
 from helpers import (Move, get_valid_moves, execute_move, check_winner,
-                     check_endgame, random_move, copy_state, top_view)
+                     check_endgame, random_move, copy_state, top_view, state_key)
 from constants import *
 import numpy as np
 import time
@@ -11,6 +11,8 @@ from helpers import LINES
 
 WIN_SCORE = 1000000 # increased from 10 000 to 1 000 000 since if eval came too close to 10k, search would not be able to differentiate between a real win and a good position on the board
 LINE_WEIGHTS = (0, 1, 10, 100, 1000) # scoring weights used
+EXACT, LOWERBOUND, UPPERBOUND = 0, 1, 2 # Transposition table flags
+TABLE_MAX_SIZE = 200000 # max size of the transposition table to stay under 500MB limit
 
 @register_agent("student_agent")          # do not change this string
 class StudentAgent(Agent):
@@ -20,6 +22,7 @@ class StudentAgent(Agent):
         super().__init__()
         self.name = "StudentAgent"
         self.pruning_moves = {} # remember the moves that caused pruning to let us search deeper the good moves
+        self.transposition_table = {}
 
     def step(self, board, reserves, player, opponent):
         """Return the Move you want to play.
@@ -28,8 +31,12 @@ class StudentAgent(Agent):
                player, opponent - your player number (1 or 2) and the other one.
         Agent.step in agents/agent.py explains each argument and the time limit.
         """
-        # Leave a 0.2-second safety margin before the move time limit
+        # Leave a 0.3-second safety margin before the move time limit
         self.deadline = time.perf_counter() + STEP_TIME_LIMIT - 0.3 # changed from 0.2 since validator flagged it
+        # if the table gets too large, we clear it
+        # otherwise we keep using it across the steps
+        if len(self.transposition_table) > TABLE_MAX_SIZE:
+            self.transposition_table.clear()
 
         # Get all legal moves. The framework calls step only when one exists
         moves = get_valid_moves(board, reserves, player)
@@ -42,7 +49,7 @@ class StudentAgent(Agent):
         while time.perf_counter() < self.deadline:
             try:
                 # Search at this depth, trying the previous best move first
-                # Search helpers must check self.deadline and raise OutOfTime
+                # Search helpers must check self.deadline and raise TimeoutError
                 candidate, score = self.search(board, reserves, player, opponent, moves, depth, best_move)
             except TimeoutError:
                 # Keep the result from the last fully completed search
@@ -52,14 +59,14 @@ class StudentAgent(Agent):
             best_move = candidate
             # if search already returns a score, no need to search further
             if abs(score) >= WIN_SCORE - 100: # Subtracting 100 because max plies is 100
-              break
+                break
             depth += 1
             
         # Return the best completed result, or the fallback if none completed
         return best_move
     
     def search(self, board, reserves, player, opponent, valid_moves, depth, best_move):
-        """ Iteratively searches the root.
+        """ Searches the root.
             Tries the best prev move first. 
             Runs min max search with alpha/beta pruning.
         """
@@ -111,9 +118,34 @@ class StudentAgent(Agent):
         
         # serves as a switch to either apply min or max given whose turn it is
         turn = player if max_turn else opponent
+
+        key = state_key(board, reserves, turn)
+        tt_entry = self.transposition_table.get(key)
+        tt_move = None
+        if tt_entry is not None:
+            entry_depth, entry_value, tt_flag, tt_move = tt_entry
+            if entry_depth >= depth:
+                if tt_flag == EXACT:
+                    return entry_value
+                if tt_flag == LOWERBOUND:
+                    alpha = max(alpha, entry_value)
+                else: 
+                    beta = min(beta, entry_value)
+                if alpha >= beta:
+                    return entry_value
+        prev_alpha = alpha
+        prev_beta = beta
+
         value = -float("inf") if max_turn else float("inf") # values that will be updated based on outcomes
+        best_move = None
         valid_moves = get_valid_moves(board, reserves, turn)
         valid_moves.sort(key=self.move_score, reverse=True)
+
+        # we put the best move we found with this board before at the front of the list
+        if tt_move in valid_moves:
+            valid_moves.remove(tt_move)
+            valid_moves.insert(0, tt_move)
+
         for move in valid_moves:
             # copies the board and reserves to then execute the move on the copy
             board_copy, reserves_copy = copy_state(board, reserves)
@@ -131,22 +163,32 @@ class StudentAgent(Agent):
                 score = self.minimax(board_copy, reserves_copy, player, opponent, depth - 1, alpha, beta, ply + 1, not max_turn)
             if max_turn:
                 # the player's turn where the best score is kept that we can reach
-                value = max(value, score)
+                if score > value:
+                    value, best_move = score, move
                 # pruning:  the opponent would not let the game get past, remaining moves cannot change the decision
                 if value >= beta:
                     self.pruning_moves[move] = self.pruning_moves.get(move, 0) + depth # adds move's score into the pruning_moves dict each time it results in pruning
                     # adding depth as extra constant to the score -> pruning deeper branches save the most time and thus rise to the top of ordering faster
-                    return value
+                    break
                 alpha = max (value, alpha)
             else:
                 # the opponent's turn, where they pick the worst outcome for us
-                value = min(value, score)
+                if score < value:
+                    value, best_move = score, move
                 # alpha cut-off
                 if value <= alpha:
                     self.pruning_moves[move] = self.pruning_moves.get(move, 0) + depth # adds move's score into the pruning_moves each time it results in pruning
                     # adding depth as extra constant to the score -> pruning deeper branches save the most time and thus rise to the top of ordering faster
-                    return value
+                    break
                 beta = min (value, beta)
+        if value <= prev_alpha:
+            tt_flag = UPPERBOUND
+        elif value >= prev_beta:
+            tt_flag = LOWERBOUND
+        else:
+            tt_flag = EXACT
+        if abs(value) < WIN_SCORE - MAX_PLIES:
+            self.transposition_table[key] = (depth, value, tt_flag, best_move)
         return value
     
     def evaluate(self, board, reserves, player, opponent):
