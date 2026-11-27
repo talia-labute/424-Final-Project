@@ -10,6 +10,7 @@ import constants
 from helpers import LINES
 
 WIN_SCORE = 1000000 # increased from 10 000 to 1 000 000 since if eval came too close to 10k, search would not be able to differentiate between a real win and a good position on the board
+LINE_WEIGHTS = (0, 1, 10, 100, 1000) # scoring weights used
 
 @register_agent("student_agent")          # do not change this string
 class StudentAgent(Agent):
@@ -53,7 +54,7 @@ class StudentAgent(Agent):
             if abs(score) >= WIN_SCORE - 100: # Subtracting 100 because max plies is 100
               break
             depth += 1
-
+            
         # Return the best completed result, or the fallback if none completed
         return best_move
     
@@ -155,12 +156,11 @@ class StudentAgent(Agent):
         
         #coverable pieces
         our_coverable = self.get_coverable_destinations(
-            board, reserves, player, owners
+            reserves, player, owners, sizes
         )
 
         opponent_coverable = self.get_coverable_destinations(
-            board, reserves, opponent, owners
-        
+            reserves, opponent, owners, sizes
         )
 
         #reserve score
@@ -168,15 +168,6 @@ class StudentAgent(Agent):
         opponent_reserve = self.score_reserves(reserves, opponent)
 
         score += our_reserve - opponent_reserve
-
-        #hidden risks score
-        our_risks = self.score_hidden_risks(board, player, opponent)
-        opponent_risks = self.score_hidden_risks(board, opponent, player)
-
-        our_penalty = self.hidden_risk_penalty(our_risks, owners, opponent)
-        opponent_penalty = self.hidden_risk_penalty(opponent_risks, owners, player)
-
-        #score += opponent_penalty - our_penalty
 
         for line in LINES[constants.WIN_LENGTH]:
             our_counts = self.count_line(line, owners, sizes, player, our_coverable)
@@ -224,8 +215,8 @@ class StudentAgent(Agent):
         ours, empty, coverable, blocked, size_sum = counts
 
         #how many pieces we control
-        weights = [0, 1, 10, 100, 1000]  # Adjust weights as needed
-        base_score = weights[ours]
+
+        base_score = LINE_WEIGHTS[ours]
 
         if ours == 0:
             return 0
@@ -237,17 +228,38 @@ class StudentAgent(Agent):
         #how difficult the line is to finish
         completion = (0.6 ** coverable) * (0.1 ** blocked)
 
-        return base_score * stability * completion
+        #useful positions
+        positional_bonus = 1 * ours
+
+        return base_score * stability * completion + positional_bonus
     
     @staticmethod
-    def get_coverable_destinations(board, reserves, player, owners):
-        moves = get_valid_moves(board, reserves, player)
+    def get_coverable_destinations(reserves, player, owners, sizes):
+        max_size = -1
 
-        return {
-            move.dest
-            for move in moves
-            if owners[move.dest] not in (EMPTY, player, OBSTACLE)
-        }
+        # Largest available reserve piece
+        for size in (LARGE, MEDIUM, SMALL):
+            if reserves[player, size] > 0:
+                max_size = size
+                break
+
+        # Largest movable board piece
+        if constants.ALLOW_MOVES:
+            for row in range(BOARD_SIZE):
+                for col in range(BOARD_SIZE):
+                    if owners[row, col] == player:
+                        max_size = max(max_size, int(sizes[row, col]))
+
+        # Opponent pieces smaller than our largest available piece
+        coverable = set()
+
+        for row in range(BOARD_SIZE):
+            for col in range(BOARD_SIZE):
+                if owners[row, col] not in (EMPTY, player, OBSTACLE):
+                    if sizes[row, col] < max_size:
+                        coverable.add((row, col))
+
+        return coverable
 
     @staticmethod
     def score_reserves(reserves, player):
