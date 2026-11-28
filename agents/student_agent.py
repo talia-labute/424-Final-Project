@@ -20,6 +20,7 @@ class StudentAgent(Agent):
         super().__init__()
         self.name = "StudentAgent"
         self.pruning_moves = {} # remember the moves that caused pruning to let us search deeper the good moves
+        self.calls = 0 # how many times we have called step() in a game
 
     def step(self, board, reserves, player, opponent):
         """Return the Move you want to play.
@@ -30,6 +31,10 @@ class StudentAgent(Agent):
         """
         # Leave a 0.3-second safety margin before the move time limit
         self.deadline = time.perf_counter() + STEP_TIME_LIMIT - 0.3 # changed from 0.2 since validator flagged it
+
+        # Using the README's definition of k-th ply, we obtain how many plys have already been played
+        self.game_ply = 2 * self.calls + player - 1
+        self.calls += 1
 
         # Get all legal moves. The framework calls step only when one exists
         moves = get_valid_moves(board, reserves, player)
@@ -106,6 +111,9 @@ class StudentAgent(Agent):
         # in case our deadline exceeds the time allowed exception
         if time.perf_counter() >= self.deadline:
             raise TimeoutError
+        
+        if self.game_ply + ply >= MAX_PLIES:
+            return 0 # the game ends in draw in that case and no more moves are possible or worth computing
         
         if depth == 0:
             return self.evaluate(board, reserves, player, opponent)
