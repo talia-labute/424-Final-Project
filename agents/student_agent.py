@@ -161,13 +161,8 @@ class StudentAgent(Agent):
         owners, sizes = top_view(board)
         
         #coverable pieces
-        our_coverable = self.get_coverable_destinations(
-            reserves, player, owners, sizes
-        )
-
-        opponent_coverable = self.get_coverable_destinations(
-            reserves, opponent, owners, sizes
-        )
+        our_max = self.get_max_size(reserves, player, owners, sizes)
+        opponent_max = self.get_max_size(reserves, opponent, owners, sizes)
 
         #reserve score
         our_reserve = self.score_reserves(reserves, player)
@@ -178,7 +173,7 @@ class StudentAgent(Agent):
         for line in LINES[constants.WIN_LENGTH]:
             our_counts, opponent_counts = self.count_line(
                 line, owners, sizes, player, opponent,
-                our_coverable, opponent_coverable
+                our_max, opponent_max
             )
             score += self.score_line(our_counts) - self.score_line(opponent_counts)
 
@@ -186,7 +181,7 @@ class StudentAgent(Agent):
 
     @staticmethod
     def count_line(line, owners, sizes, player, opponent,
-                our_coverable, opponent_coverable):
+                our_max, opponent_max):
 
         ours = 0
         theirs = 0
@@ -216,7 +211,7 @@ class StudentAgent(Agent):
                 our_size_sum += size + 1
 
                 # Our piece is an obstacle for the opponent
-                if (row, col) in opponent_coverable:
+                if size < opponent_max:
                     opponent_cover += 1
                 else:
                     opponent_blocked += 1
@@ -226,7 +221,7 @@ class StudentAgent(Agent):
                 opponent_size_sum += size + 1
 
                 # Opponent's piece is an obstacle for us
-                if (row, col) in our_coverable:
+                if size < our_max:
                     our_cover += 1
                 else:
                     our_blocked += 1
@@ -264,32 +259,21 @@ class StudentAgent(Agent):
         return base_score * stability * completion + positional_bonus
     
     @staticmethod
-    def get_coverable_destinations(reserves, player, owners, sizes):
+    def get_max_size(reserves, player, owners, sizes):
         max_size = -1
 
-        # Largest available reserve piece
         for size in (LARGE, MEDIUM, SMALL):
             if reserves[player, size] > 0:
                 max_size = size
                 break
 
-        # Largest movable board piece
         if constants.ALLOW_MOVES:
             for row in range(BOARD_SIZE):
                 for col in range(BOARD_SIZE):
                     if owners[row, col] == player:
                         max_size = max(max_size, int(sizes[row, col]))
 
-        # Opponent pieces smaller than our largest available piece
-        coverable = set()
-
-        for row in range(BOARD_SIZE):
-            for col in range(BOARD_SIZE):
-                if owners[row, col] not in (EMPTY, player, OBSTACLE):
-                    if sizes[row, col] < max_size:
-                        coverable.add((row, col))
-
-        return coverable
+        return max_size
 
     @staticmethod
     def score_reserves(reserves, player):
