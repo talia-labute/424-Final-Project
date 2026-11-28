@@ -73,7 +73,7 @@ class StudentAgent(Agent):
         beta = float("inf")
         
         # places the best move from prev ply as first and adds the remaining moves
-        ordered  = sorted(valid_moves,key=self.move_score, reverse=True)
+        ordered  = sorted(valid_moves,key=lambda m: self.move_score(player, m), reverse=True)
         moves_in_order = [best_move]
         moves_in_order += [move for move in ordered if move != best_move]
 
@@ -99,8 +99,8 @@ class StudentAgent(Agent):
                 best_move = move
         return best_move, alpha
    
-    def move_score(self, move):
-        return self.pruning_moves.get(move, 0)
+    def move_score(self, turn, move):
+        return self.pruning_moves.get((turn,move), 0)
     
     def minimax(self, board, reserves, player, opponent, depth, alpha, beta, ply, max_turn):
         # in case our deadline exceeds the time allowed exception
@@ -119,7 +119,7 @@ class StudentAgent(Agent):
                 return -WIN_SCORE + ply
             else:
                 return WIN_SCORE - ply
-        valid_moves.sort(key=self.move_score, reverse=True)
+        valid_moves.sort(key=lambda m: self.move_score(turn, m), reverse=True)
         for move in valid_moves:
             # copies the board and reserves to then execute the move on the copy
             board_copy, reserves_copy = copy_state(board, reserves)
@@ -140,7 +140,7 @@ class StudentAgent(Agent):
                 value = max(value, score)
                 # pruning:  the opponent would not let the game get past, remaining moves cannot change the decision
                 if value >= beta:
-                    self.pruning_moves[move] = self.pruning_moves.get(move, 0) + depth # adds move's score into the pruning_moves dict each time it results in pruning
+                    self.pruning_moves[(turn, move)] = self.pruning_moves.get((turn,move), 0) + depth # adds move's score into the pruning_moves dict each time it results in pruning
                     # adding depth as extra constant to the score -> pruning deeper branches save the most time and thus rise to the top of ordering faster
                     return value
                 alpha = max (value, alpha)
@@ -149,7 +149,7 @@ class StudentAgent(Agent):
                 value = min(value, score)
                 # alpha cut-off
                 if value <= alpha:
-                    self.pruning_moves[move] = self.pruning_moves.get(move, 0) + depth # adds move's score into the pruning_moves each time it results in pruning
+                    self.pruning_moves[(turn, move)] = self.pruning_moves.get((turn,move), 0) + depth # adds move's score into the pruning_moves each time it results in pruning
                     # adding depth as extra constant to the score -> pruning deeper branches save the most time and thus rise to the top of ordering faster
                     return value
                 beta = min (value, beta)
