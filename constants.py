@@ -51,7 +51,7 @@ MAX_PLIES = 100              # a ply is one player's turn, so 100 plies = 50 tur
 
 # ---------------------------------------------------------------- limits for each agent
 
-STEP_TIME_LIMIT = 2.0        # seconds for one step(). A slower step() is a strike: its move is
+STEP_TIME_LIMIT = 1.0        # seconds for one step(). A slower step() is a strike: its move is
                              # discarded and a random legal move is played instead.
 STEP_HARD_LIMIT = 10.0       # seconds. A step() still running after this (e.g. an endless loop) is
                              # killed, and its agent loses the game.

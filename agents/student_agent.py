@@ -28,7 +28,7 @@ class StudentAgent(Agent):
                player, opponent - your player number (1 or 2) and the other one.
         Agent.step in agents/agent.py explains each argument and the time limit.
         """
-        # Leave a 0.2-second safety margin before the move time limit
+        # Leave a 0.3-second safety margin before the move time limit
         self.deadline = time.perf_counter() + STEP_TIME_LIMIT - 0.3 # changed from 0.2 since validator flagged it
 
         # Get all legal moves. The framework calls step only when one exists
@@ -73,8 +73,9 @@ class StudentAgent(Agent):
         beta = float("inf")
         
         # places the best move from prev ply as first and adds the remaining moves
+        ordered  = sorted(valid_moves,key=self.move_score, reverse=True)
         moves_in_order = [best_move]
-        moves_in_order += [move for move in valid_moves if move != best_move]
+        moves_in_order += [move for move in ordered if move != best_move]
 
         for move in moves_in_order:
 
@@ -113,6 +114,11 @@ class StudentAgent(Agent):
         turn = player if max_turn else opponent
         value = -float("inf") if max_turn else float("inf") # values that will be updated based on outcomes
         valid_moves = get_valid_moves(board, reserves, turn)
+        if not valid_moves:
+            if max_turn:
+                return -WIN_SCORE + ply
+            else:
+                return WIN_SCORE - ply
         valid_moves.sort(key=self.move_score, reverse=True)
         for move in valid_moves:
             # copies the board and reserves to then execute the move on the copy
