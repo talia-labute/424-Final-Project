@@ -168,7 +168,7 @@ class StudentAgent(Agent):
 
         owners, sizes = top_view(board)
         
-        #coverable pieces
+        #largest pieces each player can use to cover opponent pieces
         our_max, opponent_max = self.get_max_sizes(
             reserves, player, opponent, owners, sizes
         )
@@ -179,6 +179,7 @@ class StudentAgent(Agent):
 
         score += our_reserve - opponent_reserve
 
+        # evaluating potential wining lines for both players
         for line in LINES[constants.WIN_LENGTH]:
             our_counts, opponent_counts = self.count_line(
                 line, owners, sizes, player, opponent,
@@ -191,6 +192,7 @@ class StudentAgent(Agent):
     @staticmethod
     def count_line(line, owners, sizes, player, opponent,
                 our_max, opponent_max):
+        #count controlled, empty, coverable and blocked spaces for both players and total size of their pieces on the line
 
         ours = 0
         theirs = 0
@@ -209,6 +211,7 @@ class StudentAgent(Agent):
             owner = owners[row, col]
             size = sizes[row, col]
 
+            #line containing obstacle can't be completed
             if owner == OBSTACLE:
                 return None, None
 
@@ -243,6 +246,7 @@ class StudentAgent(Agent):
 
     @staticmethod
     def score_line(counts):
+        #assignmen score based on how close player is able to complete a line
         if counts is None:
             return 0
 
@@ -262,16 +266,18 @@ class StudentAgent(Agent):
         #how difficult the line is to finish
         completion = (0.6 ** coverable) * (0.1 ** blocked)
 
-        #useful positions
+        #useful positions bonus score
         positional_bonus = 1 * ours
 
         return base_score * stability * completion + positional_bonus
     
     @staticmethod
     def get_max_sizes(reserves, player, opponent, owners, sizes):
+        #find largest piece each player has available either in reserve or on the board 
         our_max = -1
         opponent_max = -1
 
+        #check in reserves
         for size in (LARGE, MEDIUM, SMALL):
             if our_max == -1 and reserves[player, size] > 0:
                 our_max = size
@@ -279,6 +285,7 @@ class StudentAgent(Agent):
             if opponent_max == -1 and reserves[opponent, size] > 0:
                 opponent_max = size
 
+        #check on board
         if constants.ALLOW_MOVES:
             for row in range(BOARD_SIZE):
                 for col in range(BOARD_SIZE):
