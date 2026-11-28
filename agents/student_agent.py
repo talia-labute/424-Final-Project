@@ -161,8 +161,9 @@ class StudentAgent(Agent):
         owners, sizes = top_view(board)
         
         #coverable pieces
-        our_max = self.get_max_size(reserves, player, owners, sizes)
-        opponent_max = self.get_max_size(reserves, opponent, owners, sizes)
+        our_max, opponent_max = self.get_max_sizes(
+            reserves, player, opponent, owners, sizes
+        )
 
         #reserve score
         our_reserve = self.score_reserves(reserves, player)
@@ -259,22 +260,31 @@ class StudentAgent(Agent):
         return base_score * stability * completion + positional_bonus
     
     @staticmethod
-    def get_max_size(reserves, player, owners, sizes):
-        max_size = -1
+    def get_max_sizes(reserves, player, opponent, owners, sizes):
+        our_max = -1
+        opponent_max = -1
 
         for size in (LARGE, MEDIUM, SMALL):
-            if reserves[player, size] > 0:
-                max_size = size
-                break
+            if our_max == -1 and reserves[player, size] > 0:
+                our_max = size
+
+            if opponent_max == -1 and reserves[opponent, size] > 0:
+                opponent_max = size
 
         if constants.ALLOW_MOVES:
             for row in range(BOARD_SIZE):
                 for col in range(BOARD_SIZE):
-                    if owners[row, col] == player:
-                        max_size = max(max_size, int(sizes[row, col]))
+                    owner = owners[row, col]
+                    size = int(sizes[row, col])
 
-        return max_size
+                    if owner == player and size > our_max:
+                        our_max = size
 
+                    elif owner == opponent and size > opponent_max:
+                        opponent_max = size
+
+        return our_max, opponent_max
+    
     @staticmethod
     def score_reserves(reserves, player):
         score = 0
