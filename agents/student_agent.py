@@ -176,42 +176,66 @@ class StudentAgent(Agent):
         score += our_reserve - opponent_reserve
 
         for line in LINES[constants.WIN_LENGTH]:
-            our_counts = self.count_line(line, owners, sizes, player, our_coverable)
-            opponent_counts = self.count_line(line, owners, sizes, opponent, opponent_coverable)
-
-            our_score = self.score_line(our_counts)
-            opponent_score = self.score_line(opponent_counts)
-
-            score = score + our_score - opponent_score
+            our_counts, opponent_counts = self.count_line(
+                line, owners, sizes, player, opponent,
+                our_coverable, opponent_coverable
+            )
+            score += self.score_line(our_counts) - self.score_line(opponent_counts)
 
         return score
 
     @staticmethod
-    def count_line(line, owners, sizes, player, coverable_destinations):
-        #Determines how promising the line is by counting the number of pieces owned by the player, empty spaces, coverable spaces, blocked spaces, and the sum of sizes of the player's pieces in that line.
+    def count_line(line, owners, sizes, player, opponent,
+                our_coverable, opponent_coverable):
+
         ours = 0
+        theirs = 0
         empty = 0
-        coverable = 0
-        blocked = 0
-        size_sum = 0
+
+        our_cover = 0
+        opponent_cover = 0
+
+        our_blocked = 0
+        opponent_blocked = 0
+
+        our_size_sum = 0
+        opponent_size_sum = 0
 
         for row, col in line:
             owner = owners[row, col]
             size = sizes[row, col]
 
             if owner == OBSTACLE:
-                return None
+                return None, None
+
             if owner == EMPTY:
                 empty += 1
+
             elif owner == player:
                 ours += 1
-                size_sum += size + 1
-            elif (row, col) in coverable_destinations:
-                coverable += 1
-            else:
-                blocked += 1
+                our_size_sum += size + 1
 
-        return ours, empty, coverable, blocked, size_sum
+                # Our piece is an obstacle for the opponent
+                if (row, col) in opponent_coverable:
+                    opponent_cover += 1
+                else:
+                    opponent_blocked += 1
+
+            elif owner == opponent:
+                theirs += 1
+                opponent_size_sum += size + 1
+
+                # Opponent's piece is an obstacle for us
+                if (row, col) in our_coverable:
+                    our_cover += 1
+                else:
+                    our_blocked += 1
+
+        our_counts = (ours, empty, our_cover, our_blocked, our_size_sum)
+        opponent_counts = (theirs, empty, opponent_cover,
+                        opponent_blocked, opponent_size_sum)
+
+        return our_counts, opponent_counts
 
     @staticmethod
     def score_line(counts):
@@ -276,43 +300,5 @@ class StudentAgent(Agent):
         score += 4 * reserves[player, LARGE]
 
         return score
-
-    @staticmethod
-    def score_hidden_risks(board, player, opponent):
-        risks = []
-
-        owners, sizes = top_view(board)
-
-        for row in range(BOARD_SIZE):
-            for col in range(BOARD_SIZE):
-                if owners[row, col] != player:
-                    continue
-                top_size = sizes[row, col]
-                for size in range (top_size -1, -1, -1):
-                    if board[row, col, size] != EMPTY:
-                        if board[row, col, size] == opponent:
-                            risks.append((row, col, size))
-                        break
-
-        return risks
-
-    @staticmethod
-    def hidden_risk_penalty(risks, owners, opponent):
-        penalty = 0
-
-        for row, col, size in risks:
-            for line in LINES[constants.WIN_LENGTH]:
-                if (row, col) not in line:
-                    continue
-
-                if any(owners[r, c] == OBSTACLE for r, c in line):
-                    continue
-
-                opponent_count = sum(owners[r, c] == opponent for r, c in line if (r, c) != (row, col))
-
-                if opponent_count > 0:
-                    penalty += 10 ** opponent_count
-
-        return penalty
 
     
