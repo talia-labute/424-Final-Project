@@ -2,7 +2,7 @@
 from agents.agent import Agent
 from store import register_agent
 from helpers import (Move, get_valid_moves, execute_move, check_winner,
-                     check_endgame, random_move, copy_state, top_view)
+                     check_endgame, random_move, copy_state, top_view, state_key)
 from constants import *
 import numpy as np
 import time
@@ -11,6 +11,7 @@ from helpers import LINES
 
 WIN_SCORE = 1000000 # increased from 10 000 to 1 000 000 since if eval came too close to 10k, search would not be able to differentiate between a real win and a good position on the board
 LINE_WEIGHTS = (0, 1, 10, 100, 1000) # scoring weights used
+PENALTY = 50 # penalty for choosing moves that result in previous boards (score the same) to break ties
 
 @register_agent("student_agent")          # do not change this string
 class StudentAgent(Agent):
@@ -21,6 +22,7 @@ class StudentAgent(Agent):
         self.name = "StudentAgent"
         self.pruning_moves = {} # remember the moves that caused pruning to let us search deeper the good moves
         self.calls = 0 # how many times we have called step() in a game
+        self.seen_positions = set()
 
     def step(self, board, reserves, player, opponent):
         """Return the Move you want to play.
@@ -35,6 +37,9 @@ class StudentAgent(Agent):
         # Using the README's definition of k-th ply, we obtain how many plys have already been played
         self.game_ply = 2 * self.calls + player - 1
         self.calls += 1
+
+        # record the position of the board during the step
+        self.seen_positions.add(state_key(board, reserves, player))
 
         # Get all legal moves. The framework calls step only when one exists
         moves = get_valid_moves(board, reserves, player)
@@ -59,6 +64,11 @@ class StudentAgent(Agent):
             if abs(score) >= WIN_SCORE - 100: # Subtracting 100 because max plies is 100
               break
             depth += 1
+
+        # after the move, record the position of the board as well
+        new_board, new_reserves = copy_state(board, reserves)
+        execute_move(new_board, new_reserves, player, best_move)
+        self.seen_positions.add(state_key(new_board, new_reserves, opponent))
             
         # Return the best completed result, or the fallback if none completed
         return best_move
@@ -100,6 +110,11 @@ class StudentAgent(Agent):
             # otherwise, no winner, must apply minimax
             else:
                 result = self.minimax(board_copy, reserves_copy, player, opponent, depth - 1, alpha, beta, ply = 1, max_turn = False)
+                
+                # apply the penalty rule to discourage the agent from repeating a position and move already done before in the game
+                if state_key(board_copy, reserves_copy, opponent) in self.seen_positions:
+                    result -= PENALTY
+                    
             # if the result is bigger than alpha, then alpha gets updated and we know that for a given ply, that is the best move
             if result > alpha:
                 alpha = result
