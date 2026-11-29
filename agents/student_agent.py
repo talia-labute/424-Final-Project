@@ -86,7 +86,7 @@ class StudentAgent(Agent):
 
         for move in moves_in_order:
 
-            # copies the board and reserves to then execute the move on the copy
+            # copies the board and reserves to then execute the move on the copy itself
             board_copy, reserves_copy = copy_state(board, reserves)
             execute_move(board_copy, reserves_copy, player, move)
             winner = check_winner(board_copy, player)   # checks if the given board results already in a win
