@@ -77,8 +77,10 @@ class StudentAgent(Agent):
         alpha = -float("inf")
         beta = float("inf")
         
-        # places the best move from prev ply as first and adds the remaining moves
+        # sorts the valid moves based on the history heuristic
         ordered  = sorted(valid_moves,key=lambda m: self.move_score(player, m), reverse=True)
+
+        # starts by the best move from previous round, then adds sorted valid moves
         moves_in_order = [best_move]
         moves_in_order += [move for move in ordered if move != best_move]
 
@@ -112,6 +114,7 @@ class StudentAgent(Agent):
         if time.perf_counter() >= self.deadline:
             raise TimeoutError
         
+        # in case we explore a move that would happen after 100 plies
         if self.game_ply + ply >= MAX_PLIES:
             return 0 # the game ends in draw in that case and no more moves are possible or worth computing
         
@@ -120,41 +123,57 @@ class StudentAgent(Agent):
         
         # serves as a switch to either apply min or max given whose turn it is
         turn = player if max_turn else opponent
-        value = -float("inf") if max_turn else float("inf") # values that will be updated based on outcomes
+
+        # values that will be updated based on outcomes
+        value = -float("inf") if max_turn else float("inf") 
+
         valid_moves = get_valid_moves(board, reserves, turn)
+        
+        # in case of no valid moves for a given player, return the opposite's score
         if not valid_moves:
             if max_turn:
                 return -WIN_SCORE + ply
             else:
                 return WIN_SCORE - ply
+
+        # sorts valid moves based on the history heuristic         
         valid_moves.sort(key=lambda m: self.move_score(turn, m), reverse=True)
+
         for move in valid_moves:
             # copies the board and reserves to then execute the move on the copy
             board_copy, reserves_copy = copy_state(board, reserves)
             execute_move(board_copy, reserves_copy, turn, move)
-            winner = check_winner(board_copy, turn) # applies the uncovering rule
+
+            winner = check_winner(board_copy, turn) # also applies the uncovering rule
+
             # game is over, player wins, we're using a score instead of eval() so real win always beats a good-looking move
             if winner == player:
                 score = WIN_SCORE - ply
+
             # game is over, opponent wins, we're using a score instead of eval() so real win always beats a good-looking move
             # we delay the loss (i.e. the agent chooses the move where loss comes later)
             elif winner == opponent:
                 score = - WIN_SCORE + ply
+            
             else:
                 # game continutes, but for the opposite player
                 score = self.minimax(board_copy, reserves_copy, player, opponent, depth - 1, alpha, beta, ply + 1, not max_turn)
+            
             if max_turn:
                 # the player's turn where the best score is kept that we can reach
                 value = max(value, score)
+
                 # pruning:  the opponent would not let the game get past, remaining moves cannot change the decision
                 if value >= beta:
                     self.pruning_moves[(turn, move)] = self.pruning_moves.get((turn,move), 0) + depth # adds move's score into the pruning_moves dict each time it results in pruning
                     # adding depth as extra constant to the score -> pruning deeper branches save the most time and thus rise to the top of ordering faster
                     return value
                 alpha = max (value, alpha)
+            
             else:
                 # the opponent's turn, where they pick the worst outcome for us
                 value = min(value, score)
+                
                 # alpha cut-off
                 if value <= alpha:
                     self.pruning_moves[(turn, move)] = self.pruning_moves.get((turn,move), 0) + depth # adds move's score into the pruning_moves each time it results in pruning
