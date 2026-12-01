@@ -31,8 +31,8 @@ class StudentAgent(Agent):
                player, opponent - your player number (1 or 2) and the other one.
         Agent.step in agents/agent.py explains each argument and the time limit.
         """
-        # Leave a 0.3-second safety margin before the move time limit
-        self.deadline = time.perf_counter() + STEP_TIME_LIMIT - 0.3 # changed from 0.2 since validator flagged it
+        # Leave a 0.4-second safety margin before the move time limit
+        self.deadline = time.perf_counter() + STEP_TIME_LIMIT - 0.4 # changed from 0.2 and 0.3s to stay well within the time limit
 
         # Using the README's definition of k-th ply, we obtain how many plys have already been played
         self.game_ply = 2 * self.calls + player - 1
@@ -344,4 +344,5 @@ class StudentAgent(Agent):
 
         return score
 
+    
     
