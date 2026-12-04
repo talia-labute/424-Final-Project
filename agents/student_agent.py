@@ -121,7 +121,7 @@ class StudentAgent(Agent):
                 best_move = move
         return best_move, alpha
    
-    def move_score(self, turn, move):
+    def move_score(self, turn, move): # returns a move's score if the move caused cut-offs, otherwise 0 if it never caused any
         return self.pruning_moves.get((turn,move), 0)
     
     def minimax(self, board, reserves, player, opponent, depth, alpha, beta, ply, max_turn):
